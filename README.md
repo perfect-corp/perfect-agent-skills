@@ -1,4 +1,4 @@
-# YouCam AI Agent Skills
+# YouCam Skills
 
 Agent skills for beauty, skincare, makeup, hair, fashion, personal appearance,
 photo editing, and AI image workflows powered by Perfect Corp.'s YouCam AI
@@ -7,6 +7,9 @@ Agent MCP server.
 This repository is a marketplace-style package. Host-specific marketplace
 metadata points to the reusable plugin under `plugins/youcam-ai-agent/`, where
 the shared skills and MCP registration live.
+
+The plugin is displayed as **YouCam**. Its internal identifier remains
+`youcam-ai-agent` for installation and skill namespacing.
 
 ## Installation
 

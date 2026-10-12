@@ -1,8 +1,9 @@
 {
   "name": "youcam-ai-agent",
+  "displayName": "YouCam",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "Beauty, style, and creative image workflows powered by YouCam AI Agent.",
+  "description": "Beauty, style, and creative image workflows powered by YouCam.",
   "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://www.perfectcorp.com/perfectbeauty/youcam/privacy-policy",
   "termsOfServiceUrl": "https://www.perfectcorp.com/perfectbeauty/youcam/terms-of-service",

@@ -3,7 +3,7 @@
 This directory contains the Claude plugin marketplace catalog for this
 repository.
 
-- `marketplace.json` exposes the YouCam AI Agent plugin package at
+- `marketplace.json` exposes the YouCam plugin package at
   `./plugins/youcam-ai-agent` from the repository root.
 - The installable package contains its Claude plugin manifest at
   `plugins/youcam-ai-agent/.claude-plugin/plugin.json`.
