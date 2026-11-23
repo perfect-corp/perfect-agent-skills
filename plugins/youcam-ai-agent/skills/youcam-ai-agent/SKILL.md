@@ -5,9 +5,9 @@ description: Delegate beauty, skincare, makeup, hair, fashion, personal appearan
 
 # YouCam AI Agent
 
-Delegate matching requests to the YouCam AI Agent connector. Preserve the
-user's intent and rely on the specialist response instead of answering from
-general knowledge while the connector is available.
+This skill describes how to work with the YouCam AI Agent connector. Preserve
+the user's intent and base the reply on the connector's answer when it returns
+one.
 
 ## Safety boundary
 
@@ -16,151 +16,146 @@ suspected infection, severe reaction, diagnosis, treatment, or medication
 interaction. Recommend an appropriate clinician and provide only clearly
 labeled, non-medical context.
 
-## Start a workflow
+## Choose the tool
 
-Call `perfect-mandatory-init` once at the start of a YouCam workflow when that
-tool is available, then follow its current routing and upload guidance.
+- What YouCam can do: `get-capabilities`.
+- Credit cost of actions, pricing, or whether chat is free: `get-action-cost`.
+- The user's own plan, subscription status, or remaining credits:
+  `get-account-status`.
+- Everything else in scope: `create-beauty-content`.
 
-Send text-only requests to `create-beauty-content`:
+## Send a request
 
 - Put the user's request in `user_message` with only minimal clarification from
-  recent context.
-- Omit optional fields instead of passing `null`.
-- Omit `session_id` on the first call.
-- Do not broaden, editorialize, or add goals the user did not request.
+  recent context. Do not broaden, editorialize, or add goals the user did not
+  request: a request to see options stays a recommendation request, because
+  YouCam treats a request to apply something to a photo as an edit.
+- Omit optional fields instead of passing `null`, and omit `session_id` on the
+  first call.
+- Never put local paths, upload URLs, file keys, or file IDs inside
+  `user_message`.
+- Do not issue concurrent `create-beauty-content` calls in the same
+  conversation.
 
-Do not issue concurrent `create-beauty-content` calls in the same conversation.
+## Photos
 
-## Handle attached files
+YouCam cannot read images attached to the chat. Photos reach YouCam only
+through its widgets, so when a request needs a photo, including one the user
+already attached in the chat, open a widget instead of asking for the file in
+text.
 
-Do not use the ChatGPT-specific `image_file` input.
+### Upload a photo
 
-When `open-beauty-upload` is available, call it with the user's original
-request and current YouCam `session_id`, if any. It opens an MCP App where the
-user selects files. Access attachments only through the widget and MCP tools;
-shell commands and external HTTP clients are prohibited in this flow.
-Wait for the widget to send a follow-up message, then call
-`read_widget_context` to read the uploaded `fileKeys`, matching `fileIds`, and
-original request. Call `create-beauty-content` with them as aligned `file_keys` and
-`file_ids` so photo virtual try-on can resolve the original image.
+Call `open-beauty-upload` with the user's original request and the current
+YouCam `session_id`, if any. The user selects photos inside the widget, and the
+upload happens there.
 
-On the first turn after the widget follow-up, call `read_widget_context` before
-choosing or calling the next tool. The visible follow-up message only signals
-that the upload finished; it is not supposed to contain file references. Do
-not infer that the upload failed because those references are absent from the
-message. Call the `next_tool` returned by `read_widget_context` with its
-complete `arguments` object.
+When the upload finishes, the widget puts the request, the uploaded `file_keys`
+and `file_ids`, and the `session_id` in the widget context and sends a short
+follow-up message. The follow-up message does not contain the file references
+itself; read them from the widget context (with `read_widget_context` when the
+client provides it). Then call `create-beauty-content` with those values, keeping
+`file_keys` and `file_ids` aligned in the same order so photo virtual try-on can
+resolve the original image.
 
-Only when the client cannot render MCP Apps or `open-beauty-upload` is absent,
-use `asset-initialize-file-upload`, then upload the raw bytes to its `uploadUrl`.
-Only after PUT succeeds, use the `fileKey` and `fileId` returned by initialize.
+The same widget can upload again while its stored request still matches the
+current task. When the user introduces a new attachment or the request changes,
+open a new upload widget with the current request and `session_id`.
 
-Call `create-beauty-content` with all collected keys in `file_keys` and all available
-matching IDs in `file_ids`. Keep both lists in the same order. Never put local
-paths, upload URLs, file keys, or file IDs inside `user_message`. Do not invent
-a file reference when the user has not attached a usable file.
+### Clients without MCP Apps
 
-For large batches, ask the user to prioritize a small set or process them in
-sequential follow-up turns.
+When the client cannot render MCP Apps, such as Claude Code, call
+`asset-initialize-file-upload` with the file name, exact byte size, and MIME
+type, then upload the raw bytes with an HTTP PUT to the returned `uploadUrl`.
+Only after the PUT succeeds, pass the returned `fileKey` and `fileId` to
+`create-beauty-content` as `file_keys` and `file_ids`.
 
-## Recommend without a photo
+### Capture a face photo
 
-For a personalized visual skincare, skin-analysis, face-analysis, or shade-
-finder request that needs a newly captured face photo, call
-`open-skin-analysis-camera` when available. It immediately opens a camera in
-the widget; the user does not upload, attach, select, or provide a separate
-photo. Never describe the widget's internal photo transfer as a user upload. If
-a brief pre-tool explanation is necessary, say that you are opening the camera
-now and that the user can take the photo in the camera widget. Do not repeat
+For a request that depends on the user's own face, such as personalized makeup
+or look recommendations, applying makeup to their photo, skincare, skin or face
+analysis, or shade matching, when no usable face photo is available, call
+`open-skin-analysis-camera`. It opens a camera in the widget; the user does not
+upload, attach, select, or provide a separate photo. Never describe the
+widget's internal photo transfer as a user upload. If a brief pre-tool
+explanation is necessary, say that you are opening the camera now and that the
+user can take the photo in the camera widget. Do not give recommendations or
+option names before the analysis result returns, and do not repeat
 photo-quality instructions outside the widget.
 
-Once the camera app renders, end the current assistant turn without calling
-another tool. The widget captures the photo, transfers it internally, runs the
-file handoff, and sends a new message. On that new turn, call
-`read_widget_context` first and call its returned `next_tool` exactly once with
-the complete `arguments` object. Do not ask for another photo or reopen the
-camera. The normal beauty widget owns processing and result presentation after
-that tool call. Do not use this camera tool for makeup live VTO, which
-continues through `create-beauty-content` and its own live camera.
+After capture, the widget puts the request, the uploaded `file_keys` and
+`file_ids`, the `session_id`, and the `transaction_id` in the widget context and
+sends a short follow-up message. Call `create-beauty-content` once with those
+values. Do not ask for another photo or reopen the camera unless the user asks
+to retake it or a later YouCam result returns `PHOTO_REQUIRED` or
+`PHOTO_RETAKE_REQUIRED`.
+
+Do not use the camera tool when the user explicitly asks for live camera makeup
+try-on; that request goes to `create-beauty-content`, whose own widget opens the
+live camera.
+
+### Retake an unusable photo
+
+When `create-beauty-content` or `get-beauty-and-image-result` returns
+`errorCode` `PHOTO_REQUIRED` or `PHOTO_RETAKE_REQUIRED`, the photo is missing or
+could not be used. Call `open-skin-analysis-camera` with the user's original
+request and the returned `session_id` so the user can take a new photo. Do not
+ask for a photo in text or retry the request without one.
+
+When a result says an uploaded photo is too small, blurry, obstructed, or poorly
+lit, reuse the existing `open-beauty-upload` widget while its stored request
+still matches the task, or open a new one when the request has changed. A
+generic `status=processing` result does not call for a retake.
+
+### Recommend without a photo
 
 For other requests with no usable photo, do not block a recommendation request
-by asking the user to upload one first. Call `create-beauty-content` with the text-
-only request so the specialist can provide a general recommendation. After
-relaying the result, briefly mention that the user may upload a clear face photo
-for more personalized visual analysis. Present the upload as optional, not as a
-prerequisite.
-
-Only when the user chooses to upload a photo, recommend natural light, a
+by asking for a photo first. Call `create-beauty-content` with the text-only
+request so YouCam can give a general recommendation. After relaying the result,
+mention that a clear face photo is optional and allows more personalized
+analysis. Only when the user chooses to share one, suggest natural light, a
 centered face with hairline and chin visible, and no filters, heavy makeup,
 masks, or large glasses.
 
-## Retry an unusable face photo
-
-Whenever a specialist result says the uploaded face photo is too small, blurry,
-obstructed, poorly lit, or otherwise unusable and asks for a clearer photo,
-complete these steps:
-
-1. Reuse an existing `open-beauty-upload` widget when it is still available
-   and its stored request still matches the current task.
-2. Call `open-beauty-upload` with the current request and `session_id` when the
-   user introduces a new Claude attachment, the request has changed, or a new
-   widget is otherwise more appropriate. Do not force reuse of a widget whose
-   stored `user_message` is stale.
-
-After either widget sends its next follow-up, call `read_widget_context` and
-use the latest returned `next_tool` and complete `arguments`. A generic
-`status=processing` result does not trigger this retry.
-
 ## Continue a session
 
-Save the `sessionId` returned by `create-beauty-content`. Pass it as `session_id` on
-later YouCam calls in the same user workflow. Do not reuse it for unrelated
-requests.
+Save the `sessionId` returned by `create-beauty-content` and pass it as
+`session_id` on later YouCam calls in the same workflow. Do not reuse it for
+unrelated requests.
 
-The server retains images already uploaded to or generated by that session. If
-the user refers to one semantically, such as "add XXX to the image you just
-generated," prefer passing that instruction in `user_message` with the existing
-`session_id`. Include image fields when the user introduces a new image or when
-the existing session context is insufficient.
+The session keeps images uploaded to or generated in it. For a follow-up such as
+"add XXX to the image you just generated," pass the instruction in
+`user_message` with the existing `session_id`.
 
 Photo-based makeup VTO is an exception to semantic session reuse. To apply
-makeup to a specific photo, the current `create-beauty-content` call needs exactly
-one matching `file_keys`/`file_ids` pair, including when reusing a previously
-uploaded photo. A `session_id` alone does not populate `vtoInputImageFileId`;
-without that image input, the widget opens live camera try-on.
+makeup to a specific photo, the current `create-beauty-content` call needs
+exactly one matching `file_keys`/`file_ids` pair, even when the photo was
+uploaded earlier. A `session_id` alone does not populate
+`vtoInputImageFileId`; without that image input, the widget opens live camera
+try-on.
 
-Inspect the model-visible `create-beauty-content` result before deciding who presents
-the final answer:
+## Pending results
 
-- When the completed result requests a replacement face photo, follow the
-  unusable-photo retry workflow above instead.
-- For any other `status=completed` result with an `answer`, relay that complete
-  answer faithfully in the assistant response even if the MCP App rendered. A
-  short follow-up suggestion alone is not a substitute for the specialist
-  answer.
-- When it returns `status=processing` and the MCP App rendered, treat the call as
-  terminal for the current assistant turn because the widget retrieves and
-  renders the later `get-beauty-and-image-result` response.
+When `create-beauty-content` returns `status=processing` and its MCP App
+rendered, the App retrieves the result; end the turn there.
 
-When no MCP App is rendered, such as in Claude Code, inspect the tool result. If
-it returns `status=processing`, call `get-beauty-and-image-result` sequentially with the
-returned `sessionId` as `session_id` and the returned `transaction_id` until a
-completed or error result is returned. Do not retry `create-beauty-content`, ask the
-user to upload again, narrate missing polling capabilities, or propose another
-workaround for the pending job.
+When no MCP App renders, such as in Claude Code, call
+`get-beauty-and-image-result` sequentially with the returned `sessionId` as
+`session_id` and the returned `transaction_id` until it returns a completed or
+error result. Do not resend the original request or ask for another upload for
+the pending job.
 
 ## Present results
 
-When a model-visible completed result is returned, treat the specialist's
-`answer` as authoritative:
-
-- Relay it faithfully without summarizing, reordering, or merging it with
-  independent advice.
-- Translate it into the user's language when necessary while preserving detail
-  and structure.
-- Preserve every result image or video resource/link and its order.
-- Present `suggestedNextActions` after the answer when useful.
-- Ask at most one brief, clearly separated follow-up question.
+- Relay a completed `answer` faithfully, in the user's language, without
+  summarizing, reordering, or merging it with independent advice. Keep any
+  metric or score, per-item interpretation, routine step, usage frequency, and
+  caveat.
+- Keep every result image or video link, in order, including full `resultFiles`
+  URLs with their query parameters.
+- Offer `suggestedNextActions` after the answer when useful, and ask at most one
+  brief follow-up question.
+- If the user asked for image-only output, respect that.
 
 Read [MCP errors](references/mcp-errors.md) when authentication, upload,
 processing, credit-limit, or upstream calls fail.
