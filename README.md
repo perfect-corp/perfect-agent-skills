@@ -1,8 +1,7 @@
 # YouCam Skills
 
-Agent skills for beauty, skincare, makeup, hair, fashion, personal appearance,
-photo editing, and AI image workflows powered by Perfect Corp.'s YouCam AI
-Agent MCP server.
+Agent skills for makeup virtual try-on, makeup looks, and makeup advice
+powered by Perfect Corp.'s YouCam AI Agent MCP server.
 
 This repository is a marketplace-style package. Host-specific marketplace
 metadata points to the reusable plugin under `plugins/youcam-ai-agent/`, where
@@ -34,11 +33,10 @@ If you have installed the marketplace before, refresh it with:
 
 ## Capabilities
 
-- Beauty, skincare, makeup, hair, fashion, and personal-style guidance
-- Photo-based appearance analysis and personalized recommendations
-- Virtual makeup, hairstyle, hair-color, nail, accessory, and fashion try-on
-- Image editing, retouching, enhancement, restoration, and transformation
-- New image and video generation for supported creative workflows
+- Virtual makeup try-on on a face photo or in the live camera: lip, blush,
+  eyebrows, eyelash, eyeliner, eyeshadow, foundation, and hair color
+- Complete makeup looks
+- Personalized makeup and hair-color recommendations, with or without a photo
 
 YouCam AI Agent does not provide clinical dermatology, diagnosis, medication,
 or treatment advice.

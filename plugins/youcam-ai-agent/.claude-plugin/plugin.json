@@ -1,9 +1,9 @@
 {
   "name": "youcam-ai-agent",
   "displayName": "YouCam",
-  "version": "0.1.0",
+  "version": "0.2.4",
   "license": "Apache-2.0",
-  "description": "Beauty, style, and creative image workflows powered by YouCam.",
+  "description": "Makeup virtual try-on, makeup looks, and makeup advice powered by YouCam.",
   "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://www.perfectcorp.com/perfectbeauty/youcam/privacy-policy",
   "termsOfServiceUrl": "https://www.perfectcorp.com/perfectbeauty/youcam/terms-of-service",
@@ -14,13 +14,10 @@
   "keywords": [
     "youcam",
     "beauty",
-    "skincare",
     "makeup",
-    "hair",
-    "fashion",
-    "virtual try-on",
-    "image editing",
-    "image generation"
+    "hair color",
+    "makeup look",
+    "virtual try-on"
   ],
   "skills": [
     "./skills/youcam-ai-agent"

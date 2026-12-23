@@ -13,7 +13,7 @@
       "name": "youcam-ai-agent",
       "displayName": "YouCam",
       "source": "./plugins/youcam-ai-agent",
-      "description": "Beauty, style, and creative image workflows powered by YouCam."
+      "description": "Makeup virtual try-on, makeup looks, and makeup advice powered by YouCam."
     }
   ]
 }
